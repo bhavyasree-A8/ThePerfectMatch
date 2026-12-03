@@ -7,6 +7,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ROOT_DIR = BACKEND_DIR.parent
 DEFAULT_SQLITE_PATH = BACKEND_DIR / "theperfectmatch.db"
+DEFAULT_UPLOAD_DIR = BACKEND_DIR / "uploads"
 
 
 def resolve_database_url(database_url: str) -> str:
@@ -38,6 +39,8 @@ class Settings(BaseSettings):
 
     app_env: str = "development"
     database_url: str = f"sqlite:///{DEFAULT_SQLITE_PATH.as_posix()}"
+    upload_dir: Path = DEFAULT_UPLOAD_DIR
+    max_upload_size_bytes: int = 5 * 1024 * 1024
     ai_provider: str = "mock"
     gemini_api_key: SecretStr | None = None
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
@@ -46,6 +49,13 @@ class Settings(BaseSettings):
     @classmethod
     def _normalize_database_url(cls, value: str) -> str:
         return resolve_database_url(value)
+
+    @field_validator("upload_dir", mode="after")
+    @classmethod
+    def _normalize_upload_dir(cls, value: Path) -> Path:
+        if value.is_absolute():
+            return value
+        return (BACKEND_DIR / value).resolve()
 
 
 @lru_cache

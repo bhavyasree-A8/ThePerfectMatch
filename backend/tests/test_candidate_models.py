@@ -1,0 +1,105 @@
+from pathlib import Path
+
+import pytest
+from alembic.config import Config
+from sqlalchemy import inspect
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import sessionmaker
+
+from alembic import command
+from app.core.config import BACKEND_DIR, Settings
+from app.core.database import Base, create_engine_from_url
+from app.models import CandidateProfile, ResumeDocument
+
+
+def test_settings_resolve_relative_upload_dir_to_backend_dir(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    settings = Settings(upload_dir=Path("custom_uploads"))
+
+    assert settings.upload_dir == (BACKEND_DIR / "custom_uploads").resolve()
+
+
+def test_resume_document_enforces_unique_sha256_and_links_to_profile(tmp_path: Path) -> None:
+    db_path = tmp_path / "models.db"
+    engine = create_engine_from_url(f"sqlite:///{db_path.as_posix()}")
+    Base.metadata.create_all(bind=engine)
+    session_local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    try:
+        with session_local() as db:
+            resume = ResumeDocument(
+                original_filename="resume.pdf",
+                file_extension="pdf",
+                mime_type="application/pdf",
+                file_size_bytes=1234,
+                sha256_hash="a" * 64,
+                storage_path="abcd.pdf",
+                raw_text="Jane Doe\nPython",
+                extraction_status="success",
+                extraction_warnings=[],
+            )
+            db.add(resume)
+            db.commit()
+            db.refresh(resume)
+
+            profile = CandidateProfile(
+                full_name=None,
+                email="jane@example.com",
+                phone=None,
+                skills=["Python"],
+                active_resume_id=resume.id,
+            )
+            db.add(profile)
+            db.commit()
+            db.refresh(profile)
+
+            assert profile.id is not None
+            assert profile.full_name is None
+            assert profile.active_resume is not None
+            assert profile.active_resume.sha256_hash == "a" * 64
+
+            duplicate = ResumeDocument(
+                original_filename="resume-copy.pdf",
+                file_extension="pdf",
+                mime_type="application/pdf",
+                file_size_bytes=1234,
+                sha256_hash="a" * 64,
+                storage_path="efgh.pdf",
+                raw_text="Jane Doe\nPython",
+                extraction_status="success",
+                extraction_warnings=[],
+            )
+            db.add(duplicate)
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+    finally:
+        engine.dispose()
+
+
+def test_alembic_upgrade_creates_expected_tables(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "alembic_test.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{db_path.as_posix()}")
+
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        alembic_cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+        command.upgrade(alembic_cfg, "head")
+
+        engine = create_engine_from_url(f"sqlite:///{db_path.as_posix()}")
+        try:
+            tables = set(inspect(engine).get_table_names())
+            assert {"resume_documents", "candidate_profiles", "alembic_version"}.issubset(tables)
+        finally:
+            engine.dispose()
+    finally:
+        get_settings.cache_clear()

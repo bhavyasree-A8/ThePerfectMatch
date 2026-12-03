@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
-from app.core.database import create_engine_from_url, get_db
+from app.core.database import Base, create_engine_from_url, get_db
 from app.main import create_app
 
 
@@ -17,6 +17,7 @@ def test_settings(tmp_path: Path) -> Settings:
     return Settings(
         app_env="test",
         database_url=f"sqlite:///{db_path.as_posix()}",
+        upload_dir=tmp_path / "uploads",
         ai_provider="mock",
         gemini_api_key=None,
     )
@@ -26,6 +27,7 @@ def test_settings(tmp_path: Path) -> Settings:
 def client(test_settings: Settings) -> Generator[TestClient]:
     """Create a FastAPI TestClient wired to an isolated temporary SQLite database."""
     engine = create_engine_from_url(test_settings.database_url)
+    Base.metadata.create_all(bind=engine)
     testing_session_local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
     def override_get_db() -> Generator[Session]:

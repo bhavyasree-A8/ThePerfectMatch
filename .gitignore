@@ -27,3 +27,6 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+# Local uploaded resume files
+backend/uploads/

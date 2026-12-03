@@ -1,7 +1,7 @@
 # ThePerfectMatch — Build Status
 
 **Last Updated:** 2026-12-03
-**Baseline Commit:** `fff6700`
+**Baseline Commit:** `9d3c5f6`
 **Target:** Private Beta MVP (Dec 4, 2026)
 
 ---
@@ -23,26 +23,25 @@
   - Deterministic zero-fabrication resume parser (`resume_parser.py`)
   - Structured candidate Pydantic schemas (`backend/app/schemas/candidate.py`)
   - 33 backend tests passing, Ruff clean
+- **Phase 1 — Backend Production Readiness (`9d3c5f6`) — COMPLETED**
+  - Added `psycopg[binary]`, `pyjwt[crypto]`, and `httpx` to `backend/requirements.txt`
+  - Extended `config.py` and `database.py` for local SQLite + production PostgreSQL (`pool_pre_ping`, URL normalization) & startup safety guards
+  - Incremental Alembic migration (`cceef312336d`) adding `owner_id` to `candidate_profiles` & `resume_documents` and composite `(owner_id, sha256_hash)` uniqueness (preserving local SQLite data)
+  - Storage abstraction (`LocalStorageBackend` + `SupabaseStorageBackend`)
+  - Supabase Auth JWT verification (`ES256`/`RS256` JWKS + `HS256`) and `local_dev` mode (dev-only)
+  - Resume & Profile endpoints (`POST /api/resumes/upload`, `GET /api/resumes/{id}`, `GET /api/resumes/{id}/file`, `GET /api/profile`, `PUT /api/profile`)
+  - 44 backend tests passing, Ruff clean
+
+- **Phase 2 — Job Discovery and Matching (Uncommitted — Verified Locally) — COMPLETED**
+  - `Job` and `SavedJob` SQLAlchemy models (`backend/app/models/job.py`) with incremental Alembic migration (`ddca17676570`) applied to `backend/theperfectmatch.db` (existing candidate data preserved)
+  - Curated seed dataset of 40 representative roles (`backend/app/services/job_seed_data.py` + idempotent `job_seed.py`) with genuine company career URLs (`source_url`, `external_apply_url`) and explicit `verification_status="demo"` / `verified_at=None` provenance labeling
+  - Deterministic, explainable matching engine (`backend/app/services/matching.py`) computing `0–100` breakdown (`required_skills_score`, `preferred_skills_score`, `experience_score`, `role_relevance_score`), `matched_skills`, `missing_skills`, `matched_preferred_skills`, and factual `explanation` bullets without external AI calls
+  - Owner-isolated job discovery, filtering, pagination, detail, and saved-job APIs (`GET /api/jobs`, `GET /api/jobs/saved`, `GET /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/save`, `DELETE /api/jobs/{job_id}/save`)
+  - 51 backend tests passing (`pytest -v`), Ruff clean (`ruff check .`)
 
 ---
 
 ## Remaining Implementation Phases
-
-### Phase 1 — Backend Production Readiness (`IN_PROGRESS`)
-- [ ] Add `psycopg[binary]`, `pyjwt[crypto]`, and `httpx` to `backend/requirements.txt`
-- [ ] Extend `config.py` and `database.py` for local SQLite + production PostgreSQL (`pool_pre_ping`, URL normalization) & startup safety guards
-- [ ] Incremental Alembic migration adding `owner_id` to `candidate_profiles` & `resume_documents` and composite `(owner_id, sha256_hash)` uniqueness (preserving local SQLite data)
-- [ ] Storage abstraction (`LocalStorageBackend` + `SupabaseStorageBackend`)
-- [ ] Supabase Auth JWT verification (`ES256`/`RS256` JWKS + `HS256`) and `local_dev` mode (dev-only)
-- [ ] Resume & Profile endpoints (`POST /api/resumes/upload`, `GET /api/resumes/{id}`, `GET /api/resumes/{id}/file`, `GET /api/profile`, `PUT /api/profile`)
-- [ ] Comprehensive backend unit + integration tests (`pytest` + `ruff`)
-
-### Phase 2 — Job Discovery and Matching (`PENDING`)
-- [ ] `Job` and `SavedJob` SQLAlchemy models + incremental Alembic migration
-- [ ] Curated dataset of 30–50 genuine job listings with legitimate external application URLs (clearly labeled as curated dataset)
-- [ ] Job search & filter APIs (`role`, `company`, `location`, `skills`, saved jobs)
-- [ ] Deterministic explainable matching engine (skills, experience, role relevance, location preferences, matched & missing skills)
-- [ ] Backend tests for job APIs and deterministic matching
 
 ### Phase 3 — Frontend Product Experience (`PENDING`)
 - [ ] Integrate `@supabase/supabase-js` Auth (sign-up, login, session Bearer token) + dev fallback awareness

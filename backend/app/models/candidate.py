@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -13,16 +13,20 @@ def utc_now() -> datetime:
 
 
 class ResumeDocument(Base):
-    """Preserved uploaded resume file metadata and extracted raw text."""
+    """Preserved uploaded resume file metadata and extracted raw text scoped to a user."""
 
     __tablename__ = "resume_documents"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "sha256_hash", name="uq_resume_owner_sha256"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     file_extension: Mapped[str] = mapped_column(String(10), nullable=False)
     mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
     file_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
-    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     storage_path: Mapped[str] = mapped_column(String(255), nullable=False)
     raw_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     extraction_status: Mapped[str] = mapped_column(String(20), nullable=False, default="success")
@@ -33,11 +37,13 @@ class ResumeDocument(Base):
 
 
 class CandidateProfile(Base):
-    """Editable structured candidate profile saved in SQLite."""
+    """Editable structured candidate profile saved per authenticated user."""
 
     __tablename__ = "candidate_profiles"
+    __table_args__ = (UniqueConstraint("owner_id", name="uq_candidate_profile_owner"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    owner_id: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     full_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     email: Mapped[str | None] = mapped_column(String(254), nullable=True)
     phone: Mapped[str | None] = mapped_column(String(50), nullable=True)

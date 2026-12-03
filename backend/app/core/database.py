@@ -13,9 +13,10 @@ class Base(DeclarativeBase):
 
 
 def create_engine_from_url(database_url: str) -> Engine:
-    """Create a SQLAlchemy engine with SQLite thread-safety settings when applicable."""
-    connect_args = {"check_same_thread": False} if database_url.startswith("sqlite") else {}
-    return create_engine(database_url, connect_args=connect_args)
+    """Create a SQLAlchemy engine compatible with SQLite locally and PostgreSQL in production."""
+    if database_url.startswith("sqlite"):
+        return create_engine(database_url, connect_args={"check_same_thread": False})
+    return create_engine(database_url, pool_pre_ping=True)
 
 
 @lru_cache

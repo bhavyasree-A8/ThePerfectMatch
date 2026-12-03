@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 def _clean_optional_text(value: str | None) -> str | None:
@@ -100,4 +101,55 @@ class ParsedResumeResult(BaseModel):
     profile: CandidateProfileData
     raw_text: str
     extraction_status: Literal["success", "partial", "failed"]
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ResumeMetadataResponse(BaseModel):
+    """Public metadata for an uploaded resume belonging to the authenticated user."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    original_filename: str
+    file_extension: str
+    mime_type: str
+    file_size_bytes: int
+    sha256_hash: str
+    extraction_status: str
+    extraction_warnings: list[str]
+    created_at: datetime
+
+
+class ResumeDetailResponse(ResumeMetadataResponse):
+    """Detailed resume record including preserved extracted raw text."""
+
+    raw_text: str
+
+
+class CandidateProfileUpdate(CandidateProfileData):
+    """Payload for saving or updating the authenticated user's candidate profile."""
+
+    active_resume_id: int | None = None
+
+
+class CandidateProfileResponse(CandidateProfileData):
+    """Persisted candidate profile returned to the authenticated owner."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    active_resume_id: int | None = None
+    active_resume: ResumeMetadataResponse | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ResumeUploadResponse(BaseModel):
+    """Response returned after uploading, validating, extracting, and parsing a resume."""
+
+    resume: ResumeDetailResponse
+    parsed_profile: CandidateProfileData
+    saved_profile: CandidateProfileResponse
+    profile_created: bool
+    is_duplicate: bool
     warnings: list[str] = Field(default_factory=list)

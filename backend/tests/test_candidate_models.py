@@ -31,12 +31,13 @@ def test_resume_document_enforces_unique_sha256_and_links_to_profile(tmp_path: P
     try:
         with session_local() as db:
             resume = ResumeDocument(
+                owner_id="user-1",
                 original_filename="resume.pdf",
                 file_extension="pdf",
                 mime_type="application/pdf",
                 file_size_bytes=1234,
                 sha256_hash="a" * 64,
-                storage_path="abcd.pdf",
+                storage_path="user-1/abcd.pdf",
                 raw_text="Jane Doe\nPython",
                 extraction_status="success",
                 extraction_warnings=[],
@@ -46,6 +47,7 @@ def test_resume_document_enforces_unique_sha256_and_links_to_profile(tmp_path: P
             db.refresh(resume)
 
             profile = CandidateProfile(
+                owner_id="user-1",
                 full_name=None,
                 email="jane@example.com",
                 phone=None,
@@ -57,25 +59,45 @@ def test_resume_document_enforces_unique_sha256_and_links_to_profile(tmp_path: P
             db.refresh(profile)
 
             assert profile.id is not None
+            assert profile.owner_id == "user-1"
             assert profile.full_name is None
             assert profile.active_resume is not None
             assert profile.active_resume.sha256_hash == "a" * 64
 
-            duplicate = ResumeDocument(
+            # Same user + same hash violates composite (owner_id, sha256_hash)
+            duplicate_same_user = ResumeDocument(
+                owner_id="user-1",
                 original_filename="resume-copy.pdf",
                 file_extension="pdf",
                 mime_type="application/pdf",
                 file_size_bytes=1234,
                 sha256_hash="a" * 64,
-                storage_path="efgh.pdf",
+                storage_path="user-1/efgh.pdf",
                 raw_text="Jane Doe\nPython",
                 extraction_status="success",
                 extraction_warnings=[],
             )
-            db.add(duplicate)
+            db.add(duplicate_same_user)
             with pytest.raises(IntegrityError):
                 db.commit()
             db.rollback()
+
+            # Different user + same hash is allowed
+            other_user_resume = ResumeDocument(
+                owner_id="user-2",
+                original_filename="resume.pdf",
+                file_extension="pdf",
+                mime_type="application/pdf",
+                file_size_bytes=1234,
+                sha256_hash="a" * 64,
+                storage_path="user-2/abcd.pdf",
+                raw_text="Jane Doe\nPython",
+                extraction_status="success",
+                extraction_warnings=[],
+            )
+            db.add(other_user_resume)
+            db.commit()
+            assert other_user_resume.id != resume.id
     finally:
         engine.dispose()
 

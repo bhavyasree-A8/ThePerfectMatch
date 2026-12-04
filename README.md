@@ -48,6 +48,3 @@ The project currently uses mock AI functionality and a curated demo job dataset.
 ## Author
 
 **Bhavya Sree**
-
-B.Tech Student | Aspiring Software Engineer
-

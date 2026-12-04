@@ -84,6 +84,16 @@ _SECTION_ALIASES: dict[SectionKey, tuple[str, ...]] = {
         "certificates",
         "certifications & awards",
         "certifications and awards",
+        "licenses & certifications",
+        "licenses and certifications",
+        "licences & certifications",
+        "patents",
+        "patents & certifications",
+        "patents and certifications",
+        "certifications & patents",
+        "certifications and patents",
+        "patents & publications",
+        "publications & patents",
     ),
 }
 
@@ -94,10 +104,12 @@ _HEADING_LOOKUP: dict[str, SectionKey] = {
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _URL_RE = re.compile(r"(?:https?://\S+|www\.\S+|\b(?:linkedin\.com|github\.com)/\S+)", re.I)
 _PHONE_RE = re.compile(
-    r"(?<!\d)(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{2,5}[\s.-])"
-    r"\d{3,5}(?:[\s.-]?\d{3,5})?(?!\d)"
+    r"(?<![\d+])(?:"
+    r"(?:\+?\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?|\d{2,5}[\s.-])\d{3,10}(?:[\s.-]?\d{3,5})?"
+    r"|\+\d{1,3}[\s.-]?\d{7,12}"
+    r")(?!\d)"
 )
-_BARE_PHONE_RE = re.compile(r"(?<!\d)\+?\d{10,13}(?!\d)")
+_BARE_PHONE_RE = re.compile(r"(?<![\d+])\+?\d{10,13}(?!\d)")
 
 _MONTH = (
     r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
@@ -120,7 +132,14 @@ _GRADE_RE = re.compile(
 _DEGREE_KEYWORDS_RE = re.compile(
     r"\b(?:B\.?\s*Tech|M\.?\s*Tech|B\.?\s*E\.?|M\.?\s*E\.?|B\.?\s*S\.?|M\.?\s*S\.?|"
     r"B\.?\s*Sc\.?|M\.?\s*Sc\.?|B\.?\s*C\.?\s*A\.?|M\.?\s*C\.?\s*A\.?|MBA|Ph\.?\s*D\.?|"
-    r"Bachelor(?:'s)?|Master(?:'s)?|Doctorate|Associate|Diploma|High School)\b",
+    r"Bachelor(?:'s)?|Master(?:'s)?|Doctorate|Associate|Diploma|"
+    r"Intermediate|Pre-?University|PUC|Higher\s+Secondary|Senior\s+Secondary|"
+    r"Secondary\s+School(?:\s+Education)?|High\s+School|Matriculation|"
+    r"HSC|SSC|CBSE|ICSE|Class\s*(?:XII|X|12|10))\b",
+    re.IGNORECASE,
+)
+_DEGREE_MODIFIER_RE = re.compile(
+    r"^(?:Minor|Specialization|Honors|Honours|Track|Concentration|Stream|Branch)\s*:",
     re.IGNORECASE,
 )
 _INSTITUTION_KEYWORDS_RE = re.compile(
@@ -169,13 +188,47 @@ _NON_NAME_WORDS = {
     "contact",
 }
 
-_BULLET_PREFIX_RE = re.compile(r"^(?:[-*•●▪◦‣–—]+|\d+[.)])\s+")
+_BULLET_PREFIX_RE = re.compile(r"^(?:[•●▪◦‣]+\s*|[-*–—]+\s+|\d+[.)]\s+)")
 _SKILL_CATEGORY_PREFIX_RE = re.compile(
     r"^(?:Programming\s+Languages|Languages|Frameworks(?:\s*&\s*Libraries)?|"
-    r"Libraries|Tools(?:\s*&\s*Platforms)?|Databases|Cloud(?:\s*&\s*DevOps)?|"
-    r"DevOps|Core|Technologies|Tech\s*Stack|Other)\s*:\s*",
+    r"Libraries|Tools(?:\s*&\s*(?:Platforms|Technologies))?|Database|Databases|"
+    r"Cloud(?:\s*&\s*DevOps)?|DevOps|Core|Technologies|Tech\s*Stack|Electronics|"
+    r"Hardware|Software|Technical\s+Areas|Areas\s+of\s+Interest|Operating\s+Systems|"
+    r"Coursework|Relevant\s+Coursework|Other)\s*:\s*",
     re.IGNORECASE,
 )
+_STANDALONE_SKILL_SUBHEADINGS = {
+    "programming languages",
+    "languages",
+    "frameworks",
+    "frameworks & libraries",
+    "frameworks and libraries",
+    "libraries",
+    "tools",
+    "tools & platforms",
+    "tools and platforms",
+    "tools & technologies",
+    "tools and technologies",
+    "database",
+    "databases",
+    "cloud",
+    "cloud & devops",
+    "devops",
+    "core",
+    "technologies",
+    "tech stack",
+    "other",
+    "electronics",
+    "hardware",
+    "software",
+    "technical areas",
+    "areas of interest",
+    "operating systems",
+    "coursework",
+    "relevant coursework",
+    "frontend",
+    "backend",
+}
 _PROJECT_TECH_LINE_RE = re.compile(
     r"^(?:Tech\s*Stack|Technologies(?:\s+Used)?|Built\s+With|Tools|Stack)\s*:\s*(.+)$",
     re.IGNORECASE,
@@ -245,6 +298,9 @@ def _split_sections(lines: list[str]) -> tuple[list[str], dict[SectionKey, list[
         detected = _detect_section_line(line, current_section=current_section)
         if detected is not None:
             section_key, inline_content = detected
+            if current_section == section_key and inline_content is None and sections[section_key]:
+                # Preserve sub-heading boundaries (e.g., "Tools & Technologies" inside "Skills").
+                sections[section_key].append("")
             current_section = section_key
             if inline_content:
                 sections[section_key].append(inline_content)
@@ -378,23 +434,67 @@ def _split_skill_tokens(raw_text: str) -> list[str]:
     for token in tokens:
         cleaned, _ = _strip_bullet(token)
         cleaned = cleaned.strip(" .:-")
-        if 1 <= len(cleaned) <= 50:
+        if 1 <= len(cleaned) <= 65:
             skills.append(cleaned)
     return skills
+
+
+def _is_skill_subheading(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped or any(sep in stripped for sep in (",", "|", "•", "·", ";")):
+        return False
+    return _normalize_heading_candidate(stripped) in _STANDALONE_SKILL_SUBHEADINGS
 
 
 def _extract_skills(lines: list[str], warnings: list[str]) -> list[str]:
     skills: list[str] = []
     seen: set[str] = set()
-    for line in lines:
-        if not line:
-            continue
-        line_text, _ = _strip_bullet(line)
-        for skill in _split_skill_tokens(line_text):
+    buffer: list[str] = []
+
+    def flush_buffer() -> None:
+        if not buffer:
+            return
+        combined = " ".join(buffer)
+        buffer.clear()
+        for skill in _split_skill_tokens(combined):
             key = skill.lower()
             if key not in seen:
                 seen.add(key)
                 skills.append(skill)
+
+    for raw_line in lines:
+        if not raw_line.strip():
+            flush_buffer()
+            continue
+
+        line_text, is_bullet = _strip_bullet(raw_line)
+        if not line_text:
+            continue
+
+        if _is_skill_subheading(line_text):
+            flush_buffer()
+            continue
+
+        if is_bullet or _SKILL_CATEGORY_PREFIX_RE.match(line_text):
+            flush_buffer()
+            for skill in _split_skill_tokens(line_text):
+                key = skill.lower()
+                if key not in seen:
+                    seen.add(key)
+                    skills.append(skill)
+            continue
+
+        has_separators = bool(re.search(r"[,|•·;]", line_text))
+        if buffer or has_separators:
+            buffer.append(line_text)
+        else:
+            for skill in _split_skill_tokens(line_text):
+                key = skill.lower()
+                if key not in seen:
+                    seen.add(key)
+                    skills.append(skill)
+
+    flush_buffer()
 
     if not skills:
         warnings.append("No skills section or identifiable skills found.")
@@ -436,8 +536,75 @@ def _group_entries(lines: list[str], *, split_on_header_heuristic: bool = False)
     return groups
 
 
+_GENERIC_SCHOOL_DEGREE_RE = re.compile(
+    r"^(?:Secondary\s+School(?:\s+Education)?|Senior\s+Secondary(?:\s+Education)?|"
+    r"Higher\s+Secondary(?:\s+Education)?|High\s+School(?:\s+Diploma)?)$",
+    re.IGNORECASE,
+)
+
+
+def _is_pure_education_metadata_line(line: str) -> bool:
+    cleaned = _GRADE_RE.sub("", line)
+    cleaned = _DATE_RANGE_RE.sub("", cleaned)
+    cleaned = _SINGLE_YEAR_RE.sub("", cleaned)
+    cleaned = cleaned.strip(" ,;:-()|•·")
+    return not cleaned
+
+
+def _group_education_entries(lines: list[str]) -> list[list[str]]:
+    groups: list[list[str]] = []
+    current: list[str] = []
+    current_has_metadata = False
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            if current:
+                groups.append(current)
+                current = []
+                current_has_metadata = False
+            continue
+
+        is_pure_meta = _is_pure_education_metadata_line(line)
+        has_meta = bool(
+            _GRADE_RE.search(line)
+            or _DATE_RANGE_RE.search(line)
+            or _SINGLE_YEAR_RE.search(line)
+        )
+
+        if not current:
+            current = [line]
+            current_has_metadata = has_meta
+            continue
+
+        if is_pure_meta:
+            current.append(line)
+            current_has_metadata = True
+            continue
+
+        current_has_degree = any(_DEGREE_KEYWORDS_RE.search(prev) for prev in current)
+        starts_new = current_has_metadata or (
+            current_has_degree
+            and (bool(_DEGREE_KEYWORDS_RE.search(line)) or "|" in line)
+            and not _DEGREE_MODIFIER_RE.match(line)
+        )
+
+        if starts_new:
+            groups.append(current)
+            current = [line]
+            current_has_metadata = has_meta
+        else:
+            current.append(line)
+            if has_meta:
+                current_has_metadata = True
+
+    if current:
+        groups.append(current)
+    return groups
+
+
 def _extract_education(lines: list[str]) -> list[EducationItem]:
-    groups = _group_entries(lines, split_on_header_heuristic=True)
+    groups = _group_education_entries(lines)
     items: list[EducationItem] = []
 
     for group in groups:
@@ -454,6 +621,8 @@ def _extract_education(lines: list[str]) -> list[EducationItem]:
 
         degree: str | None = None
         institution: str | None = None
+        modifiers: list[str] = []
+        unclassified: list[str] = []
 
         segments: list[str] = []
         for raw_line in group:
@@ -472,14 +641,37 @@ def _extract_education(lines: list[str]) -> list[EducationItem]:
                     segments.append(cleaned_part)
 
         for seg in segments:
+            if _DEGREE_MODIFIER_RE.match(seg):
+                modifiers.append(seg)
+            elif _GENERIC_SCHOOL_DEGREE_RE.match(seg) and degree is None:
+                degree = seg
+            elif (
+                _DEGREE_KEYWORDS_RE.search(seg)
+                and not _INSTITUTION_KEYWORDS_RE.search(seg)
+                and degree is None
+            ):
+                degree = seg
+            elif (
+                _INSTITUTION_KEYWORDS_RE.search(seg)
+                and not _DEGREE_KEYWORDS_RE.search(seg)
+                and institution is None
+            ):
+                institution = seg
+            else:
+                unclassified.append(seg)
+
+        for seg in unclassified:
             if degree is None and _DEGREE_KEYWORDS_RE.search(seg):
                 degree = seg
             elif institution is None and _INSTITUTION_KEYWORDS_RE.search(seg):
                 institution = seg
-            elif degree is None and institution is not None:
+            elif degree is None:
                 degree = seg
             elif institution is None:
                 institution = seg
+
+        if modifiers and degree is not None:
+            degree = f"{degree}, {', '.join(modifiers)}"
 
         if any([degree, institution, dates, grade]):
             items.append(
@@ -587,8 +779,77 @@ def _extract_experience(lines: list[str], warnings: list[str]) -> list[Experienc
     return items
 
 
+def _group_project_entries(lines: list[str]) -> list[list[str]]:
+    groups: list[list[str]] = []
+    current: list[str] = []
+    current_has_body = False
+
+    non_empty_indices = [idx for idx, line in enumerate(lines) if line.strip()]
+    next_non_empty_map: dict[int, str] = {}
+    for pos, line_idx in enumerate(non_empty_indices[:-1]):
+        next_non_empty_map[line_idx] = lines[non_empty_indices[pos + 1]].strip()
+
+    for idx, raw_line in enumerate(lines):
+        line = raw_line.strip()
+        if not line:
+            if current:
+                groups.append(current)
+                current = []
+                current_has_body = False
+            continue
+
+        cleaned, is_bullet = _strip_bullet(line)
+        is_tech_line = bool(_PROJECT_TECH_LINE_RE.match(cleaned))
+        is_numbered_item = bool(re.match(r"^\d+[.)]\s+", line))
+
+        if not current:
+            current = [line]
+            current_has_body = False
+            continue
+
+        if is_tech_line:
+            current.append(line)
+            current_has_body = True
+            continue
+
+        if is_bullet:
+            if is_numbered_item and current_has_body:
+                groups.append(current)
+                current = [line]
+                current_has_body = False
+            else:
+                current.append(line)
+                current_has_body = True
+            continue
+
+        next_line = next_non_empty_map.get(idx, "")
+        _, next_is_bullet = _strip_bullet(next_line)
+        next_is_tech = bool(_PROJECT_TECH_LINE_RE.match(next_line))
+        looks_like_title = (
+            bool(cleaned)
+            and not cleaned[0].islower()
+            and not cleaned.endswith(".")
+            and len(cleaned.split()) <= 14
+        )
+
+        if current_has_body and (
+            next_is_bullet or next_is_tech or looks_like_title or "|" in cleaned
+        ):
+            groups.append(current)
+            current = [line]
+            current_has_body = False
+        else:
+            current.append(line)
+            if len(cleaned.split()) > 10 or cleaned.endswith("."):
+                current_has_body = True
+
+    if current:
+        groups.append(current)
+    return groups
+
+
 def _extract_projects(lines: list[str]) -> list[ProjectItem]:
-    groups = _group_entries(lines, split_on_header_heuristic=True)
+    groups = _group_project_entries(lines)
     items: list[ProjectItem] = []
 
     for group in groups:
@@ -632,14 +893,70 @@ def _extract_projects(lines: list[str]) -> list[ProjectItem]:
     return items
 
 
+_ACHIEVEMENT_TITLE_HINT_RE = re.compile(
+    r"\b(?:Patent|Certification|Certified|Certificate|Award|Winner|Finalist|"
+    r"Scholarship|Fellowship|Publication|Honou?r|Medal)\b",
+    re.IGNORECASE,
+)
+
+
 def _extract_achievements(lines: list[str]) -> list[str]:
+    entries: list[list[str]] = []
+    current: list[str] = []
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line:
+            if current:
+                entries.append(current)
+                current = []
+            continue
+
+        cleaned, is_bullet = _strip_bullet(line)
+        if not cleaned:
+            continue
+
+        if is_bullet:
+            if current:
+                entries.append(current)
+            current = [cleaned]
+            continue
+
+        if not current:
+            current = [cleaned]
+            continue
+
+        prev_line = current[-1]
+        is_title_like = not cleaned.endswith(".") and bool(
+            _ACHIEVEMENT_TITLE_HINT_RE.search(cleaned)
+        )
+        starts_new_entry = (
+            "|" in cleaned
+            or is_title_like
+            or (prev_line.endswith(".") and not cleaned[0].islower())
+        )
+        if starts_new_entry:
+            entries.append(current)
+            current = [cleaned]
+        else:
+            current.append(cleaned)
+
+    if current:
+        entries.append(current)
+
     achievements: list[str] = []
     seen: set[str] = set()
-    for raw_line in lines:
-        cleaned, _ = _strip_bullet(raw_line)
-        if cleaned and cleaned.lower() not in seen:
-            seen.add(cleaned.lower())
-            achievements.append(cleaned)
+    for entry in entries:
+        if len(entry) == 1:
+            formatted = entry[0]
+        else:
+            title = entry[0]
+            body = " ".join(entry[1:])
+            formatted = f"{title} — {body}"
+        key = formatted.lower()
+        if formatted and key not in seen:
+            seen.add(key)
+            achievements.append(formatted)
     return achievements
 
 

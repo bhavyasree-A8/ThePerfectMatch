@@ -270,3 +270,189 @@ Maintained SQL pipelines.
     assert second.organization == "Southwind Labs"
     assert second.dates == "2020 - 2022"
     assert second.description == "Maintained SQL pipelines."
+
+
+def test_parse_academic_resume_education_projects_skills_and_patents_regression() -> None:
+    resume_text = "\n".join(
+        [
+            "PONNAMANDA BHAVYA SREE",
+            "bhavyasreeraju@gmail.com",
+            "",
+            "+91 9398900783",
+            "",
+            "Portfolio",
+            "",
+            "LinkedIn",
+            "",
+            "GitHub",
+            "",
+            "Professional Summary",
+            (
+                "Final-year Electronics and Communication Engineering student with a minor in "
+                "Data Science, possessing knowledge"
+            ),
+            "of electronics, programming, MATLAB, and machine learning.",
+            "Education",
+            "B.Tech – Electronics and Communication Engineering, Minor: Data Science,",
+            "BVRIT Hyderabad College of Engineering for Women",
+            "CGPA: 8.10/10",
+            "2023 – 2027",
+            "Intermediate, Sri Chaitanya Junior College",
+            "Percentage: 92.1%",
+            "2021 – 2023",
+            "Secondary School Education",
+            "Percentage: 100%",
+            "Technical Skills",
+            "Programming Languages",
+            "Java, Python",
+            "Tools & Technologies",
+            "MATLAB, Git, GitHub",
+            "Database",
+            "SQL",
+            "Electronics",
+            "Digital Electronics, Analog Electronics, Basic Electrical",
+            "Circuits, Sensors and Transducers, Computer",
+            "Organization and architecture, Linux",
+            "Technical Areas",
+            "Embedded Systems Fundamentals, Microcontrollers,",
+            "Machine Learning, Data Analysis, Artificital Intelligence",
+            "Academic Projects",
+            "Air Mouse – Gesture-Controlled Mouse",
+            (
+                "•Developed a gesture-controlled mouse system using electronic hardware and "
+                "sensor-based input."
+            ),
+            (
+                "•Implemented hand movement-based cursor control to enable touch-free "
+                "computer interaction."
+            ),
+            "•Applied concepts of electronics, sensor interfacing, and human-computer interaction.",
+            "RFID-Based MP3 Player",
+            (
+                "•Developing an RFID-based audio playback system that uses RFID cards to "
+                "trigger specific audio tracks."
+            ),
+            (
+                "•Exploring RFID interfacing and hardware integration for contactless audio "
+                "selection."
+            ),
+            "•Applying concepts of embedded systems and electronic device interfacing.",
+            "Brain Tumor Detection Using Deep Learning",
+            "•Developed a brain tumor classification model using ResNet50 transfer learning.",
+            (
+                "•Performed MRI image preprocessing and binary classification of tumor and "
+                "non-tumor images."
+            ),
+            "•Achieved approximately 89% classification accuracy using MATLAB.",
+            "Air Quality Monitoring System",
+            (
+                "•Developed an electronic system to monitor air quality using "
+                "sensor-based measurements."
+            ),
+            "•Worked on integrating electronic components for environmental parameter monitoring.",
+            (
+                "•Explored real-time monitoring and applications of electronics in "
+                "environmental safety."
+            ),
+            "Smart Truck Loading Optimization System",
+            (
+                "•Developed a web-based application to optimize truck loading operations and "
+                "improve space utilization."
+            ),
+            (
+                "•Built the application using React.js for the frontend and Node.js with "
+                "Express.js for backend development."
+            ),
+            (
+                "•Implemented functionality to manage truck loading information and support "
+                "efficient allocation of cargo."
+            ),
+            "Patents & Certifications",
+            (
+                "Air Mouse Based Gesture-Controlled Human Computer Interaction System | "
+                "Patent Published"
+            ),
+            (
+                "Inventor of a patent focused on gesture-based wireless cursor control using "
+                "ESP32 and motion sensing technologies."
+            ),
+            (
+                "Method and Assay for Determining the Presence of Nucleic Acid in Sample | "
+                "Patent Published"
+            ),
+            (
+                "Contributed to the development of a method for detecting target nucleic acids "
+                "in biological samples to improve"
+            ),
+            "biological sample analysis and molecular diagnostics.",
+            "MATLAB Certification – MatLab",
+        ]
+    )
+
+    result = parse_resume_text(resume_text)
+    profile = result.profile
+
+    assert profile.full_name == "PONNAMANDA BHAVYA SREE"
+    assert profile.email == "bhavyasreeraju@gmail.com"
+    assert profile.phone == "+91 9398900783"
+    assert profile.experience == []
+
+    # Three accurate education entries without swapping or fabrication
+    assert len(profile.education) == 3
+    btech, inter, ssc = profile.education
+    assert btech.degree == "B.Tech – Electronics and Communication Engineering, Minor: Data Science"
+    assert btech.institution == "BVRIT Hyderabad College of Engineering for Women"
+    assert btech.dates == "2023 – 2027"
+    assert btech.grade == "CGPA: 8.10/10"
+
+    assert inter.degree == "Intermediate"
+    assert inter.institution == "Sri Chaitanya Junior College"
+    assert inter.dates == "2021 – 2023"
+    assert inter.grade == "Percentage: 92.1%"
+
+    assert ssc.degree == "Secondary School Education"
+    assert ssc.institution is None
+    assert ssc.dates is None
+    assert ssc.grade == "Percentage: 100%"
+
+    # Skill subheadings excluded; wrapped multiword skills preserved intact
+    for subheading in (
+        "Programming Languages",
+        "Tools & Technologies",
+        "Database",
+        "Electronics",
+        "Technical Areas",
+    ):
+        assert subheading not in profile.skills
+    assert "Java" in profile.skills
+    assert "Python" in profile.skills
+    assert "MATLAB" in profile.skills
+    assert "Python MATLAB" not in profile.skills
+    assert "Basic Electrical Circuits" in profile.skills
+    assert "Computer Organization and architecture" in profile.skills
+    assert "Embedded Systems Fundamentals" in profile.skills
+    assert "Machine Learning" in profile.skills
+    assert "Data Analysis" in profile.skills
+    assert "Basic Electrical" not in profile.skills
+    assert "Computer" not in profile.skills
+
+    # Five distinct academic projects with no cross-project or patent merging
+    assert len(profile.projects) == 5
+    project_names = [proj.name for proj in profile.projects]
+    assert project_names == [
+        "Air Mouse – Gesture-Controlled Mouse",
+        "RFID-Based MP3 Player",
+        "Brain Tumor Detection Using Deep Learning",
+        "Air Quality Monitoring System",
+        "Smart Truck Loading Optimization System",
+    ]
+    assert "RFID-Based MP3 Player" not in (profile.projects[0].description or "")
+    assert "Patents & Certifications" not in (profile.projects[4].description or "")
+    assert "ResNet50" in (profile.projects[2].description or "")
+    assert "React.js" in (profile.projects[4].description or "")
+
+    # Two patents + one MATLAB certification stored in achievements
+    assert len(profile.achievements) == 3
+    assert any("Air Mouse Based Gesture-Controlled" in item for item in profile.achievements)
+    assert any("Nucleic Acid in Sample" in item for item in profile.achievements)
+    assert any("MATLAB Certification" in item for item in profile.achievements)

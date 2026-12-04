@@ -28,65 +28,86 @@ export function SystemStatusCard() {
 
   const backendBadge = (() => {
     if (isLoading) {
-      return { label: "Checking...", classes: "bg-zinc-100 text-zinc-700 border-zinc-200" };
+      return {
+        label: "Checking...",
+        classes: "bg-[#F2F1FA] text-[#4B4869] border-[#E6E4F2]",
+      };
     }
     if (result?.kind === "healthy" || result?.kind === "degraded") {
-      return { label: "Connected", classes: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+      return {
+        label: "Connected",
+        classes: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      };
     }
-    return { label: "Unavailable", classes: "bg-rose-50 text-rose-700 border-rose-200" };
+    return {
+      label: "Unavailable",
+      classes: "bg-rose-50 text-rose-700 border-rose-200",
+    };
   })();
 
   const databaseBadge = (() => {
     if (isLoading) {
-      return { label: "Checking...", classes: "bg-zinc-100 text-zinc-700 border-zinc-200" };
+      return {
+        label: "Checking...",
+        classes: "bg-[#F2F1FA] text-[#4B4869] border-[#E6E4F2]",
+      };
     }
     if (result?.kind === "healthy") {
-      return { label: "Connected", classes: "bg-emerald-50 text-emerald-700 border-emerald-200" };
+      return {
+        label: "Connected",
+        classes: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      };
     }
     if (result?.kind === "degraded") {
-      return { label: "Error (503)", classes: "bg-amber-50 text-amber-800 border-amber-200" };
+      return {
+        label: "Error (503)",
+        classes: "bg-amber-50 text-amber-800 border-amber-200",
+      };
     }
-    return { label: "Unknown", classes: "bg-zinc-100 text-zinc-600 border-zinc-200" };
+    return {
+      label: "Unknown",
+      classes: "bg-[#F2F1FA] text-[#5E5A7B] border-[#E6E4F2]",
+    };
   })();
 
   return (
     <section
       aria-label="System connectivity status"
-      className="w-full rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
+      className="w-full rounded-2xl border border-[#E6E4F2] bg-white p-6 shadow-xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0EEF8] pb-4">
         <div>
-          <h2 className="text-base font-semibold text-zinc-900">System Status</h2>
-          <p className="text-xs text-zinc-500">
-            Endpoint: <code className="font-mono">{getApiBaseUrl()}/api/health</code>
+          <h3 className="text-base font-semibold text-[#17152D]">Platform Connectivity</h3>
+          <p className="mt-0.5 text-xs text-[#5E5A7B]">
+            Endpoint: <code className="font-mono text-[#3A3759]">{getApiBaseUrl()}/api/health</code>
           </p>
         </div>
         <button
           type="button"
           onClick={() => void runHealthCheck()}
           disabled={isLoading}
-          className="rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-lg border border-[#D9D5EE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#17152D] transition hover:bg-[#F8F8FC] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isLoading ? "Checking..." : "Refresh Check"}
         </button>
       </div>
 
       <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/70 px-4 py-3">
-          <dt className="text-sm font-medium text-zinc-700">Backend API</dt>
+        <div className="flex items-center justify-between rounded-xl border border-[#EFEDF8] bg-[#F8F8FC] px-4 py-3">
+          <dt className="text-sm font-medium text-[#3A3759]">FastAPI Backend</dt>
           <dd
             data-testid="backend-status"
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${backendBadge.classes}`}
+            className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${backendBadge.classes}`}
           >
             {backendBadge.label}
           </dd>
         </div>
 
-        <div className="flex items-center justify-between rounded-xl border border-zinc-100 bg-zinc-50/70 px-4 py-3">
-          <dt className="text-sm font-medium text-zinc-700">Database</dt>
+        <div className="flex items-center justify-between rounded-xl border border-[#EFEDF8] bg-[#F8F8FC] px-4 py-3">
+          <dt className="text-sm font-medium text-[#3A3759]">Database</dt>
           <dd
             data-testid="database-status"
-            className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${databaseBadge.classes}`}
+            className={`rounded-md border px-2.5 py-0.5 text-xs font-semibold ${databaseBadge.classes}`}
           >
             {databaseBadge.label}
           </dd>
@@ -95,13 +116,13 @@ export function SystemStatusCard() {
 
       <div className="mt-4 text-sm" role="status" aria-live="polite">
         {isLoading && (
-          <p className="text-zinc-600">Checking backend API and database connectivity...</p>
+          <p className="text-[#5E5A7B]">Checking backend API and database connectivity...</p>
         )}
 
         {result?.kind === "healthy" && (
-          <p className="text-emerald-700">
+          <p className="font-medium text-emerald-700">
             All services operational (environment:{" "}
-            <span className="font-medium">{result.payload.environment}</span>).
+            <span className="font-semibold">{result.payload.environment}</span>).
           </p>
         )}
 

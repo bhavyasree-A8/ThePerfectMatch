@@ -1,7 +1,7 @@
 # ThePerfectMatch — Build Status
 
-**Last Updated:** 2026-12-03
-**Baseline Commit:** `590d466`
+**Last Updated:** 2026-12-04
+**Baseline Commit:** `ef89313`
 **Target:** Private Beta MVP (Dec 4, 2026)
 
 ---
@@ -45,9 +45,10 @@
 
 ### Phase 3 — Frontend Product Experience (`IN_PROGRESS`)
 - [x] Step 1: Install `@supabase/supabase-js`, update `.env.example`, and align `globals.css` baseline
-- [x] Step 2: Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
-- [ ] Step 3: Landing page & `/auth` Sign-up/Login experience (local dev + Supabase Auth modes)
-- [ ] Step 4: `/profile` Resume Upload + Editable Candidate Profile
+- [x] Step 2 (`ef89313`): Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
+- [x] Step 3A: Shared visual foundation (`#17152D` / `#6C55E8` / `#EDE9FF` / `#F8F8FC`) & Landing page (`src/app/page.tsx`, `LandingPreview`, `LandingHeroCtas`)
+- [x] Step 3B: Brand mark (`BrandMark` inspired by `stareum-logo.png`), `/auth` Sign-up/Login & `local_dev` workspace page (`src/app/auth/page.tsx`), safe `next` redirect validation, and 404-free navigation
+- [x] Step 4: `/profile` Resume Upload (`ResumeUploadPanel`) & Editable Candidate Profile (`ProfileEditorForm`, `ProfileWorkspace`, `src/app/profile/page.tsx`)
 - [ ] Step 5: `/jobs` Discovery Dashboard & `/jobs/detail?id=...` Match Explanation views + end-to-end verification
 
 ### Phase 4 — Deployment Preparation (`PENDING`)

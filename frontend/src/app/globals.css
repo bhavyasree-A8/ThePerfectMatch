@@ -1,13 +1,15 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafafa;
-  --foreground: #18181b;
+  --background: #f8f8fc;
+  --foreground: #17152d;
+  --brand-navy: #17152d;
+  --brand-violet: #6c55e8;
+  --brand-violet-hover: #5943d3;
+  --brand-lavender: #ede9ff;
   --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --border-subtle: #e4e4e7;
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
+  --surface-muted: #f2f1fa;
+  --border-subtle: #e6e4f2;
 }
 
 @theme inline {
@@ -29,6 +31,45 @@ body {
 }
 
 ::selection {
-  background-color: #e0e7ff;
-  color: #312e81;
+  background-color: #ede9ff;
+  color: #17152d;
+}
+
+@keyframes orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(12px, -16px, 0) scale(1.04);
+  }
+}
+
+@keyframes card-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-orb-drift {
+  animation: orb-drift 12s ease-in-out infinite;
+}
+
+.animate-card-float {
+  animation: card-float 7s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-orb-drift,
+  .animate-card-float {
+    animation: none;
+  }
 }

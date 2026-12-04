@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi import UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.candidate import CandidateProfile, ResumeDocument
 from app.schemas.candidate import (
@@ -32,13 +33,22 @@ def _find_resume_by_hash(db: Session, owner_id: str, sha256_hash: str) -> Resume
 
 
 def get_profile_for_owner(db: Session, owner_id: str) -> CandidateProfile | None:
-    """Return the saved CandidateProfile for owner_id, if it exists."""
+    """Return the saved CandidateProfile for owner_id, enforcing active_resume ownership."""
     stmt = (
         select(CandidateProfile)
         .options(selectinload(CandidateProfile.active_resume))
         .where(CandidateProfile.owner_id == owner_id)
     )
-    return db.scalar(stmt)
+    profile = db.scalar(stmt)
+    if (
+        profile is not None
+        and profile.active_resume is not None
+        and profile.active_resume.owner_id != profile.owner_id
+    ):
+        # Defense in depth: never surface resume metadata belonging to another owner.
+        set_committed_value(profile, "active_resume", None)
+        set_committed_value(profile, "active_resume_id", None)
+    return profile
 
 
 def get_resume_for_owner(db: Session, owner_id: str, resume_id: int) -> ResumeDocument:

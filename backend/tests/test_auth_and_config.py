@@ -1,4 +1,5 @@
 import json
+import re
 import time
 
 import httpx
@@ -11,7 +12,7 @@ from jwt.algorithms import ECAlgorithm
 from pydantic import ValidationError
 
 from app.core.auth import SupabaseJWTVerifier, get_current_user
-from app.core.config import Settings, resolve_database_url
+from app.core.config import BACKEND_DIR, Settings, resolve_database_url
 from app.services.storage import (
     StorageError,
     StoredFileNotFoundError,
@@ -59,6 +60,35 @@ def test_production_settings_reject_local_dev_auth_storage_and_sqlite() -> None:
             supabase_url="https://demo.supabase.co",
             supabase_service_role_key="service-role-secret",
         )
+
+    with pytest.raises(ValidationError, match="CORS_ORIGINS"):
+        Settings(
+            app_env="production",
+            auth_mode="supabase",
+            storage_backend="supabase",
+            database_url="postgresql://user:pass@host:5432/db",
+            supabase_url="https://demo.supabase.co",
+            supabase_service_role_key="service-role-secret",
+            cors_origins="*",
+        )
+
+
+def test_cors_origins_parses_comma_separated_and_json_and_strips_slashes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "CORS_ORIGINS",
+        "https://theperfectmatch.pages.dev/, https://beta.example.com/",
+    )
+    csv_settings = Settings()
+    assert csv_settings.cors_origins == [
+        "https://theperfectmatch.pages.dev",
+        "https://beta.example.com",
+    ]
+
+    monkeypatch.setenv("CORS_ORIGINS", '["https://app.pages.dev/"]')
+    json_settings = Settings()
+    assert json_settings.cors_origins == ["https://app.pages.dev"]
 
 
 def test_get_current_user_blocks_local_dev_in_production_and_rejects_missing_bearer() -> None:
@@ -239,3 +269,67 @@ def test_supabase_storage_backend_crud_and_secret_redaction() -> None:
         with pytest.raises(StorageError) as exc_info:
             failing_backend.save("user-1/abc.pdf", b"%PDF-demo", "application/pdf")
         assert service_secret not in str(exc_info.value)
+
+
+def test_supabase_setup_sql_denies_direct_client_access_and_preserves_backend() -> None:
+    sql_path = BACKEND_DIR / "supabase_setup.sql"
+    raw_sql = sql_path.read_text(encoding="utf-8")
+    executable_sql = "\n".join(
+        line for line in raw_sql.splitlines() if not line.lstrip().startswith("--")
+    )
+    normalized = " ".join(executable_sql.lower().split())
+
+    required_tables = [
+        "public.alembic_version",
+        "public.candidate_profiles",
+        "public.resume_documents",
+        "public.jobs",
+        "public.saved_jobs",
+    ]
+    for table in required_tables:
+        assert f"alter table if exists {table} enable row level security;" in normalized
+        assert f"'{table}'" in normalized
+
+    # Zero client RLS policies and zero SQL GRANTs may be created.
+    assert "create policy" not in normalized
+    assert re.search(r"\bgrant\b", normalized) is None
+
+    # All legacy client table and Storage policies must be dropped idempotently.
+    dropped_policies = [
+        ("candidate_profiles_owner_select", "public.candidate_profiles"),
+        ("candidate_profiles_owner_insert", "public.candidate_profiles"),
+        ("candidate_profiles_owner_update", "public.candidate_profiles"),
+        ("candidate_profiles_owner_delete", "public.candidate_profiles"),
+        ("resume_documents_owner_select", "public.resume_documents"),
+        ("resume_documents_owner_insert", "public.resume_documents"),
+        ("resume_documents_owner_delete", "public.resume_documents"),
+        ("saved_jobs_owner_select", "public.saved_jobs"),
+        ("saved_jobs_owner_insert", "public.saved_jobs"),
+        ("saved_jobs_owner_delete", "public.saved_jobs"),
+        ("jobs_authenticated_read", "public.jobs"),
+        ("resumes_bucket_owner_select", "storage.objects"),
+        ("resumes_bucket_owner_insert", "storage.objects"),
+        ("resumes_bucket_owner_delete", "storage.objects"),
+    ]
+    for policy_name, target in dropped_policies:
+        assert f"drop policy if exists {policy_name} on {target};" in normalized
+
+    # Client privileges are revoked only on the 5 public app/migration tables,
+    # never revoking/altering storage.objects, postgres, service_role, or auth.*.
+    assert "revoke all on table %s from anon, authenticated" in normalized
+    assert "alter table storage.objects" not in normalized
+    assert "revoke all on table storage.objects" not in normalized
+    assert re.search(r"revoke\b[^;]*(postgres|service_role)", normalized) is None
+    assert "from auth" not in normalized and "on auth." not in normalized
+
+    # Read-only post-setup verification queries inspect RLS, privileges, policies, and bucket.
+    assert "c.relrowsecurity as rls_enabled" in normalized
+    assert "has_table_privilege(r.oid, c.oid, 'select')" in normalized
+    assert "r.rolname in ('anon', 'authenticated', 'postgres', 'service_role')" in normalized
+    assert "from pg_catalog.pg_policies" in normalized
+    assert "from storage.buckets where id = 'resumes'" in normalized
+
+    # Private 'resumes' bucket settings stay intact for backend service_role use.
+    assert "'resumes', 'resumes', false, 5242880" in normalized
+    assert "'application/pdf'" in normalized
+    assert "'application/vnd.openxmlformats-officedocument.wordprocessingml.document'" in normalized

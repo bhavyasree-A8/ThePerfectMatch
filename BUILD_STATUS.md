@@ -1,7 +1,7 @@
 # ThePerfectMatch — Build Status
 
 **Last Updated:** 2026-12-04
-**Baseline Commit:** `238246c`
+**Baseline Commit:** `4abb7be`
 **Target:** Private Beta MVP (Dec 4, 2026)
 
 ---
@@ -39,20 +39,22 @@
   - Owner-isolated job discovery, filtering, pagination, detail, and saved-job APIs (`GET /api/jobs`, `GET /api/jobs/saved`, `GET /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/save`, `DELETE /api/jobs/{job_id}/save`)
   - 51 backend tests passing (`pytest -v`), Ruff clean (`ruff check .`)
 
-- **Phase 3 — Frontend Product Experience (`238246c` + Audit Fixes Uncommitted) — COMPLETED**
+- **Phase 3 — Frontend Product Experience (`238246c` + `4abb7be`) — COMPLETED**
   - Installed `@supabase/supabase-js`, aligned palette (`#17152D`, `#6C55E8`, `#EDE9FF`, `#F8F8FC`), and created `BrandMark` inspired by `stareum-logo.png`
   - Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
   - Landing page (`/`), `/auth` Sign-up/Login & `local_dev` workspace view with `sanitizeNextPath`, `/profile` resume upload & editable profile (`ProfileWorkspace`, `ResumeUploadPanel`, `ProfileEditorForm`)
   - `/jobs` Discovery Dashboard (`JobsWorkspace`, `JobCard`), `/jobs?saved=true` Saved Jobs (`fetchSavedJobs`), and static-export-compatible `/jobs/detail?id=...` Match Explanation (`JobDetailWorkspace`, `MatchExplanationCard`)
 
+- **Phase 4 — Production Deployment Preparation (Uncommitted — Verified Locally) — COMPLETED**
+  - Verified and configured Next.js static HTML export (`output: "export"`, `images: { unoptimized: true }` in `frontend/next.config.ts`) exporting all routes to `frontend/out/` for Cloudflare Pages
+  - Hardened `CORS_ORIGINS` parsing (JSON or comma-separated, trailing-slash normalization, rejecting `*` in production) in `backend/app/core/config.py`
+  - Added Render Web Service configuration (`render.yaml`, `backend/start.sh` running `alembic upgrade head`, idempotent `job_seed`, and `uvicorn` bound to `0.0.0.0:$PORT`)
+  - Created Supabase PostgreSQL RLS + private `resumes` Storage bucket SQL (`backend/supabase_setup.sql`)
+  - Updated `.env.example` and authored complete deployment guide (`DEPLOYMENT.md`)
+
 ---
 
 ## Remaining Implementation Phases
-
-### Phase 4 — Deployment Preparation (`PENDING`)
-- [ ] Check Next.js static export compatibility for Cloudflare Pages (`next.config.ts`)
-- [ ] Render deployment config, Supabase Postgres + private Storage bucket setup & RLS policies, production CORS & `.env.example` updates
-- [ ] Manual external provisioning instructions for user review
 
 ### Phase 5 — Testing and Beta Readiness (`PENDING`)
 - [ ] End-to-end verification of backend tests, frontend typecheck/build, user isolation, auth failures, file privacy, and error handling

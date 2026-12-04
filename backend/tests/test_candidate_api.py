@@ -400,3 +400,114 @@ def test_storage_failure_rolls_back_db_and_db_failure_cleans_up_storage(
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
+
+
+def test_cross_user_active_resume_metadata_never_leaks_on_profile_read(
+    tmp_path: Path,
+) -> None:
+    secret = "cross-user-test-jwt-secret-32-bytes!"
+    supabase_url = "https://demo.supabase.co"
+    db_path = tmp_path / "cross_user_resume.db"
+    upload_dir = tmp_path / "uploads"
+    settings = Settings(
+        app_env="development",
+        database_url=f"sqlite:///{db_path.as_posix()}",
+        upload_dir=upload_dir,
+        auth_mode="supabase",
+        supabase_url=supabase_url,
+        supabase_jwt_secret=secret,
+        storage_backend="local",
+        ai_provider="mock",
+    )
+    engine = create_engine_from_url(settings.database_url)
+    Base.metadata.create_all(bind=engine)
+    session_local = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    def override_get_db() -> Generator[Session]:
+        db = session_local()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_db] = override_get_db
+
+    headers_a = {"Authorization": f"Bearer {_make_hs256_token('user-a', secret, supabase_url)}"}
+    headers_b = {"Authorization": f"Bearer {_make_hs256_token('user-b', secret, supabase_url)}"}
+
+    try:
+        with TestClient(app) as client:
+            pdf_a = _build_pdf_bytes(["Alice Secret", "alice@example.com", "Skills: Python"])
+            upload_a = client.post(
+                "/api/resumes/upload",
+                headers=headers_a,
+                files={"file": ("alice_secret.pdf", pdf_a, "application/pdf")},
+            )
+            assert upload_a.status_code == 201
+            resume_a_id = upload_a.json()["resume"]["id"]
+            resume_a_sha = upload_a.json()["resume"]["sha256_hash"]
+
+            create_b = client.put(
+                "/api/profile",
+                headers=headers_b,
+                json={"full_name": "Bob User", "active_resume_id": None},
+            )
+            assert create_b.status_code == 200
+
+            # Direct cross-user link attempt via API is rejected with 404.
+            bad_put = client.put(
+                "/api/profile",
+                headers=headers_b,
+                json={"full_name": "Bob User", "active_resume_id": resume_a_id},
+            )
+            assert bad_put.status_code == 404
+
+            # Simulate an unexpected cross-user active_resume_id already in DB.
+            with session_local() as db:
+                profile_b = (
+                    db.query(CandidateProfile).filter(CandidateProfile.owner_id == "user-b").one()
+                )
+                profile_b.active_resume_id = resume_a_id
+                db.commit()
+
+            # Service-level check strips foreign active_resume without dirtying the session.
+            from app.services.candidate_service import get_profile_for_owner
+
+            with session_local() as db:
+                loaded_b = get_profile_for_owner(db, "user-b")
+                assert loaded_b is not None
+                assert loaded_b.active_resume is None
+                assert loaded_b.active_resume_id is None
+                assert not db.dirty
+
+            # API reads must never expose User A's resume metadata.
+            profile_resp_b = client.get("/api/profile", headers=headers_b)
+            assert profile_resp_b.status_code == 200
+            body_b = profile_resp_b.json()
+            assert body_b["active_resume"] is None
+            assert body_b["active_resume_id"] is None
+            assert "alice_secret.pdf" not in profile_resp_b.text
+            assert resume_a_sha not in profile_resp_b.text
+
+            pdf_b = _build_pdf_bytes(["Bob Resume", "bob@example.com", "Skills: FastAPI"])
+            upload_b = client.post(
+                "/api/resumes/upload",
+                headers=headers_b,
+                files={"file": ("bob.pdf", pdf_b, "application/pdf")},
+            )
+            assert upload_b.status_code == 201
+            assert upload_b.json()["saved_profile"]["active_resume"] is None
+            assert "alice_secret.pdf" not in upload_b.text
+
+            # Owner A's own active_resume continues to load normally.
+            profile_resp_a = client.get("/api/profile", headers=headers_a)
+            assert profile_resp_a.status_code == 200
+            assert profile_resp_a.json()["active_resume"]["id"] == resume_a_id
+            assert (
+                profile_resp_a.json()["active_resume"]["original_filename"] == "alice_secret.pdf"
+            )
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()

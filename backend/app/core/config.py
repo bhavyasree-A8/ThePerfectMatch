@@ -1,9 +1,10 @@
+import json
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ROOT_DIR = BACKEND_DIR.parent
@@ -61,7 +62,36 @@ class Settings(BaseSettings):
 
     ai_provider: str = "mock"
     gemini_api_key: SecretStr | None = None
-    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    cors_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+    ]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def _parse_cors_origins(cls, value: Any) -> list[str]:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                parsed = json.loads(stripped)
+                if not isinstance(parsed, list):
+                    raise ValueError("CORS_ORIGINS JSON value must be a list of origin strings.")
+                items = [str(item) for item in parsed]
+            else:
+                items = stripped.split(",")
+        elif isinstance(value, (list, tuple, set)):
+            items = [str(item) for item in value]
+        else:
+            raise ValueError("CORS_ORIGINS must be a list or comma-separated string of origins.")
+
+        cleaned: list[str] = []
+        for item in items:
+            origin = item.strip().rstrip("/")
+            if origin and origin not in cleaned:
+                cleaned.append(origin)
+        return cleaned
 
     @field_validator("database_url", mode="after")
     @classmethod
@@ -93,6 +123,10 @@ class Settings(BaseSettings):
                 raise ValueError("Production environment requires STORAGE_BACKEND=supabase.")
             if self.database_url.startswith("sqlite"):
                 raise ValueError("Production environment requires a PostgreSQL DATABASE_URL.")
+            if not self.cors_origins or "*" in self.cors_origins:
+                raise ValueError(
+                    "Production environment requires explicit CORS_ORIGINS without '*'."
+                )
 
         if self.auth_mode == "supabase" and not (
             self.supabase_url or self.supabase_jwt_secret

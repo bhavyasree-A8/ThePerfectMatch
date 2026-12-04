@@ -1,7 +1,7 @@
 # ThePerfectMatch — Build Status
 
 **Last Updated:** 2026-12-03
-**Baseline Commit:** `9d3c5f6`
+**Baseline Commit:** `590d466`
 **Target:** Private Beta MVP (Dec 4, 2026)
 
 ---
@@ -32,7 +32,7 @@
   - Resume & Profile endpoints (`POST /api/resumes/upload`, `GET /api/resumes/{id}`, `GET /api/resumes/{id}/file`, `GET /api/profile`, `PUT /api/profile`)
   - 44 backend tests passing, Ruff clean
 
-- **Phase 2 — Job Discovery and Matching (Uncommitted — Verified Locally) — COMPLETED**
+- **Phase 2 — Job Discovery and Matching (`590d466`) — COMPLETED**
   - `Job` and `SavedJob` SQLAlchemy models (`backend/app/models/job.py`) with incremental Alembic migration (`ddca17676570`) applied to `backend/theperfectmatch.db` (existing candidate data preserved)
   - Curated seed dataset of 40 representative roles (`backend/app/services/job_seed_data.py` + idempotent `job_seed.py`) with genuine company career URLs (`source_url`, `external_apply_url`) and explicit `verification_status="demo"` / `verified_at=None` provenance labeling
   - Deterministic, explainable matching engine (`backend/app/services/matching.py`) computing `0–100` breakdown (`required_skills_score`, `preferred_skills_score`, `experience_score`, `role_relevance_score`), `matched_skills`, `missing_skills`, `matched_preferred_skills`, and factual `explanation` bullets without external AI calls
@@ -43,11 +43,12 @@
 
 ## Remaining Implementation Phases
 
-### Phase 3 — Frontend Product Experience (`PENDING`)
-- [ ] Integrate `@supabase/supabase-js` Auth (sign-up, login, session Bearer token) + dev fallback awareness
-- [ ] Landing page, Sign-up/Login, Resume Upload, Editable Candidate Profile, Job Discovery Dashboard, Job Detail + Match Explanation views
-- [ ] Save jobs + legitimate external apply links + loading/empty/error states
-- [ ] TypeScript (`tsc --noEmit`) & production build verification
+### Phase 3 — Frontend Product Experience (`IN_PROGRESS`)
+- [x] Step 1: Install `@supabase/supabase-js`, update `.env.example`, and align `globals.css` baseline
+- [x] Step 2: Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
+- [ ] Step 3: Landing page & `/auth` Sign-up/Login experience (local dev + Supabase Auth modes)
+- [ ] Step 4: `/profile` Resume Upload + Editable Candidate Profile
+- [ ] Step 5: `/jobs` Discovery Dashboard & `/jobs/detail?id=...` Match Explanation views + end-to-end verification
 
 ### Phase 4 — Deployment Preparation (`PENDING`)
 - [ ] Check Next.js static export compatibility for Cloudflare Pages (`next.config.ts`)

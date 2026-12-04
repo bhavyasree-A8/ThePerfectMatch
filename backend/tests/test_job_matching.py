@@ -172,3 +172,77 @@ def test_deterministic_matching_without_and_with_profile() -> None:
     assert first.match_score == expected_total
     assert 60 <= (first.match_score or 0) <= 95
     assert any("Missing required skills: Docker." in line for line in first.explanation)
+
+
+def test_experience_alignment_across_entry_and_mid_levels_with_zero_experience() -> None:
+    entry_job = Job(
+        id=2,
+        external_id="entry-role",
+        title="Backend Engineering Intern",
+        company="DemoCo",
+        location="Remote",
+        work_mode="remote",
+        employment_type="internship",
+        role_category="backend",
+        experience_level="internship",
+        min_experience_years=0,
+        max_experience_years=1,
+        summary="Entry role.",
+        description="Learn Python and SQL APIs.",
+        required_skills=["Python", "SQL"],
+        preferred_skills=[],
+        external_apply_url="https://example.com/careers",
+        source_url="https://example.com/careers",
+        verification_status="demo",
+        verified_at=None,
+    )
+    mid_job = Job(
+        id=3,
+        external_id="mid-role",
+        title="Backend Software Engineer",
+        company="DemoCo",
+        location="Remote",
+        work_mode="remote",
+        employment_type="full_time",
+        role_category="backend",
+        experience_level="mid",
+        min_experience_years=2,
+        max_experience_years=5,
+        summary="Mid role.",
+        description="Build Python and SQL APIs.",
+        required_skills=["Python", "SQL"],
+        preferred_skills=[],
+        external_apply_url="https://example.com/careers",
+        source_url="https://example.com/careers",
+        verification_status="demo",
+        verified_at=None,
+    )
+    fresher_profile = CandidateProfile(
+        owner_id="user-fresher",
+        summary="Student learning Python and SQL backend APIs.",
+        skills=["Python", "SQL"],
+        experience=[],
+    )
+
+    entry_match = evaluate_job_match(entry_job, fresher_profile, reference_date=date(2026, 12, 3))
+    assert entry_match.estimated_experience_years == 0.0
+    assert entry_match.breakdown is not None
+    assert entry_match.breakdown.experience_score == 15
+    assert any("0+ years of experience required" in line for line in entry_match.explanation)
+
+    mid_match = evaluate_job_match(mid_job, fresher_profile, reference_date=date(2026, 12, 3))
+    assert mid_match.estimated_experience_years == 0.0
+    assert mid_match.breakdown is not None
+    assert mid_match.breakdown.experience_score == 0
+    assert any("No dated work experience listed yet" in line for line in mid_match.explanation)
+
+    one_year_profile = CandidateProfile(
+        owner_id="user-1yr",
+        summary="Backend engineer.",
+        skills=["Python", "SQL"],
+        experience=[{"organization": "Co", "role": "Intern", "dates": "Jan 2025 - Dec 2025"}],
+    )
+    partial_match = evaluate_job_match(mid_job, one_year_profile, reference_date=date(2026, 12, 3))
+    assert partial_match.estimated_experience_years == 1.0
+    assert partial_match.breakdown is not None
+    assert partial_match.breakdown.experience_score == 8

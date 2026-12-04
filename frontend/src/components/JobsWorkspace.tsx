@@ -377,7 +377,14 @@ export function JobsWorkspace() {
                 id="jobs-search-input"
                 type="search"
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setSearchInput(val);
+                  if (val === "" && appliedQuery !== "") {
+                    setAppliedQuery("");
+                    setPage(1);
+                  }
+                }}
                 placeholder="Search by title, company, location, or keyword (e.g. FastAPI, observability)..."
                 className="w-full rounded-xl border border-[#D9D5EE] bg-white px-4 py-2.5 text-sm text-[#17152D] placeholder:text-[#8E8AA8] focus:border-[#6C55E8] focus:ring-2 focus:ring-[#EDE9FF] focus:outline-none"
               />

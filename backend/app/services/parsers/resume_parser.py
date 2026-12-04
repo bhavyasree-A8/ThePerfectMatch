@@ -186,6 +186,18 @@ _NON_NAME_WORDS = {
     "mobile",
     "tel",
     "contact",
+    "ai",
+    "ml",
+    "ui",
+    "ux",
+    "enthusiast",
+    "aspirant",
+    "student",
+    "undergraduate",
+    "graduate",
+    "fresher",
+    "researcher",
+    "learner",
 }
 
 _BULLET_PREFIX_RE = re.compile(r"^(?:[•●▪◦‣]+\s*|[-*–—]+\s+|\d+[.)]\s+)")
@@ -346,11 +358,18 @@ def _extract_phone(
     found: list[str] = []
 
     for block in search_blocks:
+        matched_spans: list[tuple[int, int]] = []
         for regex in (_PHONE_RE, _BARE_PHONE_RE):
             for match in regex.finditer(block):
+                if any(
+                    start <= match.start() and match.end() <= end
+                    for start, end in matched_spans
+                ):
+                    continue
                 candidate = re.sub(r"\s+", " ", match.group(0).strip())
                 if _is_plausible_phone(candidate) and candidate not in found:
                     found.append(candidate)
+                    matched_spans.append((match.start(), match.end()))
         if found:
             break
 

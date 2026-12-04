@@ -1,7 +1,7 @@
 # ThePerfectMatch — Build Status
 
 **Last Updated:** 2026-12-04
-**Baseline Commit:** `ef89313`
+**Baseline Commit:** `238246c`
 **Target:** Private Beta MVP (Dec 4, 2026)
 
 ---
@@ -39,17 +39,15 @@
   - Owner-isolated job discovery, filtering, pagination, detail, and saved-job APIs (`GET /api/jobs`, `GET /api/jobs/saved`, `GET /api/jobs/{job_id}`, `POST /api/jobs/{job_id}/save`, `DELETE /api/jobs/{job_id}/save`)
   - 51 backend tests passing (`pytest -v`), Ruff clean (`ruff check .`)
 
+- **Phase 3 — Frontend Product Experience (`238246c` + Audit Fixes Uncommitted) — COMPLETED**
+  - Installed `@supabase/supabase-js`, aligned palette (`#17152D`, `#6C55E8`, `#EDE9FF`, `#F8F8FC`), and created `BrandMark` inspired by `stareum-logo.png`
+  - Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
+  - Landing page (`/`), `/auth` Sign-up/Login & `local_dev` workspace view with `sanitizeNextPath`, `/profile` resume upload & editable profile (`ProfileWorkspace`, `ResumeUploadPanel`, `ProfileEditorForm`)
+  - `/jobs` Discovery Dashboard (`JobsWorkspace`, `JobCard`), `/jobs?saved=true` Saved Jobs (`fetchSavedJobs`), and static-export-compatible `/jobs/detail?id=...` Match Explanation (`JobDetailWorkspace`, `MatchExplanationCard`)
+
 ---
 
 ## Remaining Implementation Phases
-
-### Phase 3 — Frontend Product Experience (`IN_PROGRESS`)
-- [x] Step 1: Install `@supabase/supabase-js`, update `.env.example`, and align `globals.css` baseline
-- [x] Step 2 (`ef89313`): Typed API client (`src/lib/types.ts`, `src/lib/api.ts`), optional Supabase client (`src/lib/supabase.ts`), `AuthProvider`, `AppShell`, and `ProtectedGate`
-- [x] Step 3A: Shared visual foundation (`#17152D` / `#6C55E8` / `#EDE9FF` / `#F8F8FC`) & Landing page (`src/app/page.tsx`, `LandingPreview`, `LandingHeroCtas`)
-- [x] Step 3B: Brand mark (`BrandMark` inspired by `stareum-logo.png`), `/auth` Sign-up/Login & `local_dev` workspace page (`src/app/auth/page.tsx`), safe `next` redirect validation, and 404-free navigation
-- [x] Step 4: `/profile` Resume Upload (`ResumeUploadPanel`) & Editable Candidate Profile (`ProfileEditorForm`, `ProfileWorkspace`, `src/app/profile/page.tsx`)
-- [ ] Step 5: `/jobs` Discovery Dashboard & `/jobs/detail?id=...` Match Explanation views + end-to-end verification
 
 ### Phase 4 — Deployment Preparation (`PENDING`)
 - [ ] Check Next.js static export compatibility for Cloudflare Pages (`next.config.ts`)

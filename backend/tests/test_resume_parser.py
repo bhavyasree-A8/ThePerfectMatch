@@ -395,6 +395,7 @@ def test_parse_academic_resume_education_projects_skills_and_patents_regression(
     assert profile.full_name == "PONNAMANDA BHAVYA SREE"
     assert profile.email == "bhavyasreeraju@gmail.com"
     assert profile.phone == "+91 9398900783"
+    assert not any("multiple phone" in w.lower() for w in result.warnings)
     assert profile.experience == []
 
     # Three accurate education entries without swapping or fabrication
@@ -456,3 +457,19 @@ def test_parse_academic_resume_education_projects_skills_and_patents_regression(
     assert any("Air Mouse Based Gesture-Controlled" in item for item in profile.achievements)
     assert any("Nucleic Acid in Sample" in item for item in profile.achievements)
     assert any("MATLAB Certification" in item for item in profile.achievements)
+
+
+def test_parse_header_role_tagline_does_not_suppress_candidate_name() -> None:
+    resume_text = "\n".join(
+        [
+            "PONNAMANDA BHAVYA SREE",
+            "Software Developer | AI Enthusiast",
+            "bhavyasreeraju@gmail.com",
+            "09398900783",
+            "Skills: Java, Node.js, SQL",
+        ]
+    )
+    result = parse_resume_text(resume_text)
+    assert result.profile.full_name == "PONNAMANDA BHAVYA SREE"
+    assert result.profile.phone == "09398900783"
+    assert not any("multiple candidate name" in w.lower() for w in result.warnings)

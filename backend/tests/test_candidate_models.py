@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 import pytest
@@ -123,5 +124,45 @@ def test_alembic_upgrade_creates_expected_tables(
             assert {"resume_documents", "candidate_profiles", "alembic_version"}.issubset(tables)
         finally:
             engine.dispose()
+    finally:
+        get_settings.cache_clear()
+
+
+def test_alembic_handles_percent_encoded_database_url(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Exercise both online SQLite and offline PostgreSQL URLs containing percent-encoded bytes.
+    sqlite_db_path = tmp_path / "alembic%24test.db"
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{sqlite_db_path.as_posix()}")
+
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        alembic_cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+        command.upgrade(alembic_cfg, "head")
+        assert alembic_cfg.get_main_option("sqlalchemy.url") == (
+            f"sqlite:///{sqlite_db_path.as_posix()}"
+        )
+        # SQLAlchemy unquotes %24 -> $ when opening the SQLite file on disk.
+        assert (tmp_path / "alembic$test.db").exists()
+
+        monkeypatch.setenv(
+            "DATABASE_URL",
+            "postgresql://postgres.demo:synthetic%24pass%2Fword@localhost:5432/postgres",
+        )
+        get_settings.cache_clear()
+
+        sql_buffer = io.StringIO()
+        pg_cfg = Config(str(BACKEND_DIR / "alembic.ini"), output_buffer=sql_buffer)
+        pg_cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+        command.upgrade(pg_cfg, "head", sql=True)
+
+        assert pg_cfg.get_main_option("sqlalchemy.url") == (
+            "postgresql+psycopg://postgres.demo:synthetic%24pass%2Fword@localhost:5432/postgres"
+        )
+        assert "CREATE TABLE candidate_profiles" in sql_buffer.getvalue()
     finally:
         get_settings.cache_clear()
